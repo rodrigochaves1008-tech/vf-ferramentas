@@ -461,4 +461,61 @@ return log;
 }
 return { abrir, ler, mover, completarB };
 })();
-'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
+window.CONF = {
+async nota(numero, emissao) {
+await NF.lista();
+if (emissao) await NF.notasPorEmissao(emissao);
+else { // sem data: procura pelo nº em 2026 inteiro (todas as situações)
+NF.abrirFiltro(); const d0 = NF._doc(); d0.getElementById('botaoLimparFiltros').click(); await new Promise((r) => setTimeout(r, 800));
+NF._setValor(d0.getElementById('numeroDocumento'), String(numero)); NF._setValor(d0.getElementById('dataInicialEmissao'), '01/01/2026');
+NF._setValor(d0.getElementById('dataFinalEmissao'), new Date().toLocaleDateString('pt-BR'));
+d0.querySelectorAll('input[name="filtro.situacoes[]"]').forEach((cb) => { cb.checked = false; });
+d0.getElementById('botaoPesquisar').click(); await new Promise((r) => setTimeout(r, 4000));
+}
+const g = NF._jq()(NF._doc().getElementById('gridNotaFiscalCompra')).data('kendoGrid');
+const it0 = g.dataSource.data().find((x) => String(x.numeroDoDocumento) === String(numero));
+const it = it0 && (it0.toJSON ? it0.toJSON() : it0);
+if (!it) return { erro: 'nota ' + numero + ' não achada em ' + emissao + ' (se está PENDENTE, ver tecnico.md armadilhas)' };
+const h = await (await fetch('/notaFiscalCompra/visualiza/' + it.codigo)).text();
+const itens = h.split('myDataItens.push({').slice(1).map((b) => {
+const v = (k) => (b.match(new RegExp(k + ':\\s*"([^"]*)"')) || [])[1] || '';
+return { seq: v('sequencial'), cod: v('codigoDoProduto'), desc: v('descricaoDoProduto'), un: v('unidadeDoItem'),
+iu: v('quantidadeDeItensNaUnidade'), qtd: v('quantidade'), emb: v('valorDaEmbalagem'), total: v('valorTotalDoItem'), cfop: v('cfopDoItem'),
+desconto: v('valorDoDescontoNaoTributado'), frete: v('valorDoFrete'), ipi: v('valorDoIPI'), outras: v('valorOutrasDespesas'), st: v('valorDoICMSComSubstituicaoTributaria') };
+});
+const d = (s) => { const t = new Date(s); return s && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : ''; };
+return { numero: String(numero), codigo: it.codigo, fornecedor: it.fornecedor, cnpj: it.cnpj, situacao: it.situacao,
+emissao: d(it.dataDaEmissao), entrada: d(it.dataDeOperacao), valor: it.valor, operacao: it.operacaoFiscal && it.operacaoFiscal.codigo, itens };
+},
+async vendas(cods) {
+if (!/reajusteDePreco/.test(location.hash)) { location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await new Promise((r) => setTimeout(r, 6000)); }
+return await REAJ.lerVenda(cods.map(String));
+},
+async caixas(lista, fornTxt) {
+const out = {};
+for (const [c, cx] of lista) {
+try {
+location.hash = '#/'; await new Promise((r) => setTimeout(r, 1500)); location.hash = '#/vf?r=%2Fproduto%2Fcadastro';
+await new Promise((r) => setTimeout(r, 6000));
+const l = await PROD.abrir(c);
+const linha = l.fornecedores.find((x) => x.toUpperCase().includes(fornTxt.toUpperCase())) || '';
+const m = linha.match(/\b(UN|CX|FD|KG|PCT|DP|CT)\s+([\d.,]+)/);
+out[c] = { esperado: String(cx), gravado: m ? m[2] : null, linha };
+} catch (e) { out[c] = { esperado: String(cx), gravado: null, erro: e.message }; }
+}
+return out;
+},
+};
+'CONF ok';
+window.RENOME = async (lista) => { const esp=(ms)=>new Promise(r=>setTimeout(r,ms)); const out=[];
+for (const [c,n] of lista) { try {
+location.hash='#/'; await esp(1500); location.hash='#/vf?r=%2Fproduto%2Fcadastro';
+for (let i=0;i<20;i++){ await esp(1000); const f=PROD.f(); if (f && f.contentDocument && f.contentDocument.getElementById('botaoPesquisar')) break; }
+await esp(1000);
+await PROD.abrir(c); const f=PROD.f(), d=f.contentDocument, $=f.contentWindow.jQuery;
+const antes=d.getElementById('descricao').value; const nome=n.slice(0,80);
+$('#descricao').val(nome).trigger('change'); $('#descReduzida').val(nome.slice(0,20)).trigger('change'); await esp(500);
+const g = await PROD.gravarCompleto(); out.push(c+': '+antes+' -> '+nome+' | '+g.join(' | '));
+} catch(e){ out.push(c+': ERRO '+e.message); } }
+return out; };
+'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
