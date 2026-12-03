@@ -519,4 +519,64 @@ $('#descricao').val(nome).trigger('change'); $('#descReduzida').val(nome.slice(0
 const g = await PROD.gravarCompleto(); out.push(c+': '+antes+' -> '+nome+' | '+g.join(' | '));
 } catch(e){ out.push(c+': ERRO '+e.message); } }
 return out; };
-'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
+(function () {
+const esp = (ms) => new Promise((r) => setTimeout(r, ms));
+window.CL2 = {
+async um(m, desc, eans, peso) {
+location.hash = '#/vf?r=%2Fproduto%2Fcadastro%3Ft%3D' + Date.now(); await esp(9000); try { await PROD.abrir(m); } catch (e) {} await esp(1500);
+let d = PROD.f().contentDocument, w = PROD.f().contentWindow;
+if (d.getElementById('codigo').value !== String(m)) return { desc, erro: 'não abriu modelo' };
+PROD.clique(w, d.getElementById('btn_clonar')); await esp(3500); d = PROD.f().contentDocument; w = PROD.f().contentWindow;
+PROD.clique(w, d.getElementById('confirmaClonagem')); await esp(10000);
+const f = PROD.f(); d = f.contentDocument; w = f.contentWindow; const $ = w.jQuery; const cod = d.getElementById('codigo').value;
+if (cod === String(m)) return { desc, erro: 'clone falhou' };
+const aba = (t) => Array.from(d.querySelectorAll('a')).find((a) => a.offsetParent !== null && a.innerText.trim() === t).click();
+aba('Impostos'); await esp(1200);
+if (d.getElementById('codigoDaNatureza').value !== '409') {
+PROD.clique(w, d.getElementById('pesquisaDeNatureza')); await esp(2200);
+const mm = Array.from(d.querySelectorAll('.modal,[role=dialog]')).filter((e) => e.offsetParent !== null).pop();
+const c = mm.querySelector('[name="naturezaDeImpostoFederal.codigo"]'); c.value = '409'; $(c).trigger('change');
+PROD.clique(w, mm.querySelector('#botaoPesquisarPopup')); await esp(2200);
+const n = mm.querySelector('tbody tr[id="409"]'); if (n) { PROD.clique(w, n.querySelector('td')); await esp(400); PROD.clique(w, mm.querySelector('#selecionarPopupPesquisa')); await esp(1800); }
+}
+aba('Principal'); await esp(800);
+const de = d.getElementById('descricao'); de.value = peso ? desc + ' ' + cod : desc; $(de).trigger('change').trigger('blur');
+const pd = d.getElementById('permiteDesconto'); if (pd && !pd.checked) { pd.click(); $(pd).trigger('change'); }
+const rad = Array.from(d.querySelectorAll('input[name="produto.pesoVariavel"]')).find((c) => c.value === (peso ? 'SIM' : 'NAO'));
+if (rad && !rad.checked) { PROD.clique(w, rad); rad.checked = true; $(rad).trigger('change'); await esp(600); }
+const msgs = []; let i = 0;
+for (const ean of eans || []) {
+$('#adicionarAuxiliar').click(); await esp(1500); $('#tipoDeProdutoAuxiliar').val('EAN').trigger('change'); await esp(300);
+const e = d.getElementById('entradaDoCodAux'); e.focus(); e.value = ean; $(e).trigger('keyup').trigger('change');
+const fa = d.getElementById('fatorDoCodAux'); fa.value = '1'; $(fa).trigger('change');
+const t = d.getElementById('eanTributado'); if (i === 0 && !t.checked) t.click(); if (i > 0 && t.checked) t.click(); await esp(300);
+PROD.clique(w, d.getElementById('botaoConfirmaCodigoAux')); await esp(1500);
+const dl = Array.from(d.querySelectorAll('.bootbox')).filter((x) => x.offsetParent !== null).map((x) => x.innerText.replace(/\s+/g, ' ').slice(0, 90));
+if (dl.length) { msgs.push(ean + ':' + dl.join('|')); const ok = Array.from(d.querySelectorAll('.bootbox button')).find((b) => b.offsetParent !== null && b.innerText.trim() === 'Ok'); if (ok) { PROD.clique(w, ok); await esp(600); } }
+i++;
+}
+const aux = d.querySelectorAll('#gridProdutoAux tr.jqgrow').length; const g = await PROD.gravarCompleto();
+return { cod, desc: de.value, aux, msgs, ok: g.some((x) => /sucesso/i.test(x)), g: g.join('|').slice(-100) };
+},
+};
+})();
+(function () {
+const esp = (ms) => new Promise((r) => setTimeout(r, ms));
+window.__saldoApi = async (c) => { const u = '/ajusteDeEstoque/buscaSaldo?' + new URLSearchParams({ codigoDaLoja: 1, codigoDoProduto: c, codigoDoLocal: 1, data: new Date().toLocaleDateString('pt-BR') }); return c + '=' + (await (await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })).text()).replace(/"/g, ''); };
+const abrir = async (cod) => { location.hash = '/vf?r=%2Fproduto%2Fcadastro&t=' + Date.now(); await esp(8000); for (let k = 0; k < 2; k++) { try { await PROD.abrir(cod); } catch (e) {} const dd = PROD.f().contentDocument; if (dd.getElementById('codigo')?.value === cod && dd.getElementById('descricao')?.value) return true; } return false; };
+window.__secao = async (cod, sec) => { if (!await abrir(cod)) return cod + ' não abriu'; const f = PROD.f(), d = f.contentDocument, $ = f.contentWindow.jQuery; Array.from(d.querySelectorAll('a')).find((a) => a.offsetParent && a.innerText.trim() === 'Principal').click(); await esp(1000); const antes = $('#secao option:selected').text(); $('#secao').select2('open'); await esp(2000); $('#secao').select2('close'); $('#secao').val(sec).trigger('change'); await esp(800); const g = await PROD.gravarCompleto(); return cod + ' ' + antes + ' → ' + $('#secao option:selected').text() + ' | ' + g.join('|').slice(-45); };
+window.__rendF = async (cod, fund) => { if (!await abrir(cod)) return cod + ' não abriu'; const f = PROD.f(), d = f.contentDocument, w = f.contentWindow, $ = w.jQuery; PROD.clique(w, d.getElementById('composicao_RENDIMENTO')); await esp(1500); const u = d.getElementById('fatorRendimentoUND'), c = d.getElementById('fatorRendimentoCusto'); u.value = fund; $(u).trigger('change').trigger('blur'); c.value = '1'; $(c).trigger('change').trigger('blur'); await esp(800); const g = await PROD.gravarCompleto(); return cod + ' und=' + u.value + ' custo=' + c.value + ' → ' + g.join('|').slice(-45); };
+window.__lancRend = async (mp, q, comps, obs) => {
+location.hash = '/vf?r=%2Frendimento%2Fnovo&t=' + Date.now(); await esp(9000);
+const f = document.querySelector('iframe[src*="rendimento"]'); const d = f.contentDocument, w = f.contentWindow, $ = w.jQuery;
+const lj = d.getElementById('codigoDaLojaDoRendimento'); lj.value = '1'; $(lj).trigger('change').trigger('blur'); await esp(3500);
+const sel = d.getElementById('localDalojaDoRendimento'); const c = sel.nextElementSibling?.querySelector('.select2-selection'); if (c) c.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })); await esp(2500); try { $(sel).select2('close'); } catch (e) {} $(sel).val('1').trigger('change'); await esp(800);
+const fu = d.getElementById('codigoDoFuncionarioDoRendimento'); fu.value = '2'; $(fu).trigger('change').trigger('blur'); await esp(2000);
+const o = d.getElementById('observacaoDoRendimento'); o.value = obs || ''; $(o).trigger('change');
+PROD.clique(w, d.getElementById('adicionaLinhaMateriaPrima')); await esp(2500); const x = d.getElementById('codigoDoProdutoDoProdutoMateriaPrima'); x.value = mp; $(x).trigger('change').trigger('blur'); await esp(3500); const qq = d.getElementById('quantidadeDoProdutoMateriaPrima'); qq.value = q; $(qq).trigger('change').trigger('blur'); await esp(500); PROD.clique(w, d.getElementById('adicionarProdutoMateriaPrimaNaGrid')); await esp(3000);
+for (const cc of comps) { PROD.clique(w, d.getElementById('adicionaLinhaRendimentosDoProduto')); await esp(2500); const y = d.getElementById('codigoDoRendimentoDoProduto'); y.value = cc; $(y).trigger('change').trigger('blur'); await esp(3500); const z = d.getElementById('quantidadeDoRendimentoDoProduto'); z.value = q; $(z).trigger('change').trigger('blur'); await esp(500); PROD.clique(w, d.getElementById('adicionarRendimentosDoProdutoNaGrid')); await esp(3500); const m = [...d.querySelectorAll('.modal')].filter((e) => getComputedStyle(e).display != 'none').pop(); if (m && m.querySelector('#codigoDoRendimentoDoProduto')) m.querySelector('button.close')?.click(); await esp(800); }
+return [d.body.innerText.replace(/\s+/g, ' ').match(/Matéria Prima Código.{0,420}/)?.[0], ['quebraDaQuantidadeDosRendimentos', 'totalDaQuantidadeDosRendimentos', 'totalDaMateriaPrima'].map((i) => d.getElementById(i).value).join(' / ')];
+};
+window.__gravarRend = async () => { const f = document.querySelector('iframe[src*="rendimento"]'); const d = f.contentDocument, w = f.contentWindow, $ = w.jQuery; const vis = () => [...d.querySelectorAll('.modal,.bootbox')].filter((e) => getComputedStyle(e).display != 'none').map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 100)); $('#btn_gravar_rendimento').trigger('click'); await esp(3000); const x = d.getElementById('idDataProducao'); if (!x.value) { x.value = new Date().toLocaleDateString('pt-BR'); $(x).trigger('change'); } $('#btnGravarDataProducaoDoRendimento').trigger('click'); await esp(3000); const a = vis(); const b = [...d.querySelectorAll('.bootbox button')].find((b) => b.innerText.trim() === 'Sim'); if (b) { PROD.clique(w, b); await esp(4000); } return [a, vis()]; };
+})();
+'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME','CL2'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
