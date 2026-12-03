@@ -488,7 +488,8 @@ return { numero: String(numero), codigo: it.codigo, fornecedor: it.fornecedor, c
 emissao: d(it.dataDaEmissao), entrada: d(it.dataDeOperacao), valor: it.valor, operacao: it.operacaoFiscal && it.operacaoFiscal.codigo, itens };
 },
 async vendas(cods) {
-if (!/reajusteDePreco/.test(location.hash)) { location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await new Promise((r) => setTimeout(r, 6000)); }
+location.hash = '#/'; await new Promise((r) => setTimeout(r, 1500)); // sempre recarregar (tela parada devolve vazio — 03/12)
+location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await new Promise((r) => setTimeout(r, 7000));
 return await REAJ.lerVenda(cods.map(String));
 },
 async caixas(lista, fornTxt) {
