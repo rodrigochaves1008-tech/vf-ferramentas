@@ -579,4 +579,23 @@ return [d.body.innerText.replace(/\s+/g, ' ').match(/Matéria Prima Código.{0,4
 };
 window.__gravarRend = async () => { const f = document.querySelector('iframe[src*="rendimento"]'); const d = f.contentDocument, w = f.contentWindow, $ = w.jQuery; const vis = () => [...d.querySelectorAll('.modal,.bootbox')].filter((e) => getComputedStyle(e).display != 'none').map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 100)); $('#btn_gravar_rendimento').trigger('click'); await esp(3000); const x = d.getElementById('idDataProducao'); if (!x.value) { x.value = new Date().toLocaleDateString('pt-BR'); $(x).trigger('change'); } $('#btnGravarDataProducaoDoRendimento').trigger('click'); await esp(3000); const a = vis(); const b = [...d.querySelectorAll('.bootbox button')].find((b) => b.innerText.trim() === 'Sim'); if (b) { PROD.clique(w, b); await esp(4000); } return [a, vis()]; };
 })();
-'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME','CL2'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
+window.XML = {
+async itens(codigo) {
+if (!codigo) { const e = NF._doc().getElementById('codigo'); codigo = e && e.value; }
+if (!codigo) return { erro: 'sem codigo da nota' };
+const x = await (await fetch('/notaFiscalCompra/xml?codigo=' + codigo)).text();
+const num = (b, k) => { const m = b.match(new RegExp('<' + k + '>([^<]*)</' + k + '>')); return m ? parseFloat(m[1]) || 0 : 0; };
+const txt = (b, k) => { const m = b.match(new RegExp('<' + k + '>([^<]*)</' + k + '>')); return m ? m[1] : ''; };
+const itens = [...x.matchAll(/<det nItem="(\d+)">([\s\S]*?)<\/det>/g)].map((m) => {
+const b = m[2];
+return { n: m[1], cProd: txt(b, 'cProd'), ean: txt(b, 'cEAN'), xProd: txt(b, 'xProd'), cfop: txt(b, 'CFOP'),
+uCom: txt(b, 'uCom'), qCom: num(b, 'qCom'), uTrib: txt(b, 'uTrib'), qTrib: num(b, 'qTrib'),
+vProd: num(b, 'vProd'), vDesc: num(b, 'vDesc'), vFrete: num(b, 'vFrete'), vSeg: num(b, 'vSeg'), vOutro: num(b, 'vOutro'),
+vST: num(b, 'vICMSST'), vFCPST: num(b, 'vFCPST'), vIPI: num(b, 'vIPI'), cst: txt(b, 'CST'), inf: txt(b, 'infAdProd').slice(0, 120) };
+});
+const t = (x.match(/<ICMSTot>([\s\S]*?)<\/ICMSTot>/) || [])[1] || '';
+return { codigo: String(codigo), vNF: num(t, 'vNF'), vProd: num(t, 'vProd'), vST: num(t, 'vST'), vIPI: num(t, 'vIPI'), itens };
+},
+};
+'XML ok';
+'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME','CL2','XML'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
