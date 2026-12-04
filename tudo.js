@@ -376,7 +376,8 @@ return { cod, antes: antes.venda, depois, custo: antes.custo, familia: log.some(
 },
 async aplicarLote(lista) { const out = []; for (const [c, p] of lista) { try { const r = await REAJ.precoFamilia(c, p); out.push(c + ' ' + r.antes + '→' + r.depois + ' fam:' + r.familia + ' ok:' + r.sucesso + (r.erro ? ' ' + r.erro : '')); } catch (e) { out.push(c + ' erro ' + e); } await REAJ.esp(3000); } return out; },
 async ir() { location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita%3Ft%3D' + Date.now(); await REAJ.esp(8000); },
-async lerVenda(cods) { const d = REAJ.f().contentDocument; const o = {}; await REAJ._set('codigoDaLoja', '1'); for (const c of cods) { await REAJ._set('codigoDoProduto', String(c)); o[c] = d.getElementById('venda1').value; } return o; },
+async lerVenda(cods) { const d = REAJ.f().contentDocument; const o = {}; await REAJ._set('codigoDaLoja', '1'); for (const c of cods) { await REAJ._set('codigoDoProduto', String(c)); o[c] = d.getElementById('venda1').value; REAJ._custo[c] = (d.getElementById('custoProduto') || {}).value || ''; } return o; },
+_custo: {}, // custo gravado de cada código lido pelo lerVenda (CONF.custos() devolve) — 04/12/2026
 };
 window.bg = (fn) => { window._bg = { done: false }; Promise.resolve().then(fn).then((r) => { window._bg = { done: true, r }; }, (e) => { window._bg = { done: true, r: 'ERRO ' + e }; }); return 'iniciado'; };
 window.esperarBg = async (s) => { for (let i = 0; i < (s || 25) && !(window._bg && window._bg.done); i++) await new Promise((r) => setTimeout(r, 1000)); return window._bg && window._bg.done ? window._bg.r : 'rodando'; };
@@ -492,6 +493,7 @@ location.hash = '#/'; await new Promise((r) => setTimeout(r, 1500)); // sempre r
 location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await new Promise((r) => setTimeout(r, 7000));
 return await REAJ.lerVenda(cods.map(String));
 },
+custos() { return { ...REAJ._custo }; }, // depois do CONF.vendas: custo GRAVADO de cada código → "custos" do JSON
 async caixas(lista, fornTxt) {
 const out = {};
 for (const [c, cx] of lista) {
