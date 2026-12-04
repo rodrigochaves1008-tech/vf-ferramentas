@@ -252,7 +252,7 @@ try {
 location.hash = '#/vf?r=%2Fproduto%2Fcadastro%3Ft%3D' + Date.now(); await esp(7000);
 const l = await PROD.abrir(c); const f = l.fornecedores.filter((x) => x.toUpperCase().includes(fornTxt.toUpperCase()));
 if (f.length !== 1) { out.push(c + ' PULEI: ' + f.length + ' linhas ' + fornTxt + ' ' + f.join(' || ')); continue; }
-const un = (f[0].match(/ (UN|CX|FD|PCT|KG|DP|SC|L|LT|GRS|M|MIL) /) || [])[1];
+const un = (f[0].match(/ (UN|CX|FD|PCT|KG|DP|SC|L|LT|GRS|M|MIL) [\d.,]+ /) || [])[1];
 if (!/^(UN|CX|FD|PCT|DP)$/.test(un || '')) { out.push(c + ' PULEI: unidade ' + un); continue; }
 if (new RegExp(' ' + v + '(,000)? ').test(f[0])) { out.push(c + ' já ' + v); continue; }
 const a = await PROD.qtdItensFornecedor(fornTxt, v); const g = await PROD.gravarCompleto();
