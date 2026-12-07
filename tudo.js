@@ -495,7 +495,9 @@ location.hash = '#/'; await new Promise((r) => setTimeout(r, 1500)); // sempre r
 location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await new Promise((r) => setTimeout(r, 7000));
 return await REAJ.lerVenda(cods.map(String));
 },
-custos() { return { ...REAJ._custo }; }, // depois do CONF.vendas: custo GRAVADO de cada código → "custos" do JSON
+custos() { return { ...REAJ._custo }; },
+async fim(cods) { const vendas = await CONF.vendas(cods); return JSON.stringify({ vendas, custos: CONF.custos() }); },
+async notaJ(numero, emissao) { return JSON.stringify(await CONF.nota(numero, emissao)); }, // depois do CONF.vendas: custo GRAVADO de cada código → "custos" do JSON
 async caixas(lista, fornTxt) {
 const out = {};
 for (const [c, cx] of lista) {
