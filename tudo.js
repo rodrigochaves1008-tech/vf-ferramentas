@@ -206,10 +206,14 @@ async abrir(cod) {
 let f = PROD.f(), d = f.contentDocument, w = f.contentWindow, $ = w.jQuery;
 d.getElementById('codigo').value = String(cod); $('#codigo').trigger('change'); d.getElementById('botaoPesquisar').click();
 const primeira = (r) => Array.from(r.querySelectorAll('td')).find((t) => t.innerText.trim());
-let row; for (let i = 0; i < 15 && !row; i++) { await esp(1000); row = Array.from(d.querySelectorAll('table tbody tr[role=row]')).find((r) => { const t = primeira(r); return t && t.innerText.trim() === String(cod); }); }
-if (!row) throw new Error('não achei ' + cod);
-PROD.clique(w, primeira(row), true);
-for (let i = 0; i < 20; i++) { await esp(1000); f = PROD.f(); d = f.contentDocument; if (d.getElementById('gridFornecedor') && d.getElementById('codigo').value === String(cod) && d.getElementById('descricao').value) break; }
+const aberto = (dd) => { const de = dd.getElementById('descricao'); return de && de.value && dd.getElementById('codigo').value === String(cod) && Array.from(dd.querySelectorAll('a')).some((a) => a.offsetParent !== null && a.innerText.trim() === 'Fornecedor'); };
+let ok = false, clicou = false;
+for (let i = 0; i < 25 && !ok; i++) {
+await esp(1000); f = PROD.f(); d = f.contentDocument;
+if (aberto(d)) { ok = true; break; }
+if (!clicou) { const row = Array.from(d.querySelectorAll('table tbody tr[role=row]')).find((r) => { const t = primeira(r); return t && t.innerText.trim() === String(cod); }); if (row) { PROD.clique(f.contentWindow, primeira(row), true); clicou = true; } }
+}
+if (!ok) throw new Error('não achei ' + cod);
 await esp(1500); f = PROD.f(); d = f.contentDocument;
 Array.from(d.querySelectorAll('a')).find((a) => a.offsetParent !== null && a.innerText.trim() === 'Fornecedor').click(); await esp(1500);
 return PROD.listar();
