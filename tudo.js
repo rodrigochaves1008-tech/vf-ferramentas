@@ -224,7 +224,7 @@ return { cod: d.getElementById('codigo').value, desc: d.getElementById('descrica
 },
 async qtdItensFornecedor(txt, valor) {
 const f = PROD.f(), d = f.contentDocument, w = f.contentWindow, $ = w.jQuery;
-const row = Array.from(d.querySelectorAll('tr')).find((r) => r.offsetParent !== null && r.querySelector('td') && r.innerText.toUpperCase().includes(txt.toUpperCase())); if (!row) return 'fornecedor não encontrado';
+const norm = (t) => t.replace(/\s+/g, ' ').trim().toUpperCase(); const row = Array.from(d.querySelectorAll('tr')).find((r) => r.offsetParent !== null && r.querySelector('td') && norm(r.innerText).includes(norm(txt))); if (!row) return 'fornecedor não encontrado';
 PROD.clique(w, row.querySelector('td'), true); await esp(2500);
 const q = d.getElementById('qtdItensFornecedor'); q.focus(); q.value = String(valor); $(q).trigger('keyup').trigger('change').trigger('blur'); await esp(500);
 PROD.clique(w, d.getElementById('adicionaItemDeFornecedorNaGrid')); await esp(2000); return PROD.listar();
@@ -253,15 +253,15 @@ return ['(completou Regime/Natureza)'].concat(await PROD.gravar());
 },
 async qtdLote(lista, fornTxt) {
 const out = [];
-for (const [c, v] of lista) {
+for (const [c, v, ref] of lista) {
 try {
 location.hash = '#/vf?r=%2Fproduto%2Fcadastro%3Ft%3D' + Date.now(); await esp(7000);
-const l = await PROD.abrir(c); const f = l.fornecedores.filter((x) => x.toUpperCase().includes(fornTxt.toUpperCase()));
+const l = await PROD.abrir(c); const f = l.fornecedores.filter((x) => x.toUpperCase().includes(fornTxt.toUpperCase()) && (!ref || new RegExp(' ' + ref + ' ').test(x + ' ')));
 if (f.length !== 1) { out.push(c + ' PULEI: ' + f.length + ' linhas ' + fornTxt + ' ' + f.join(' || ')); continue; }
-const un = (f[0].match(/ (UN|CX|FD|PCT|KG|DP|SC|L|LT|GRS|M|MIL) [\d.,]+ /) || [])[1];
-if (!/^(UN|CX|FD|PCT|DP)$/.test(un || '')) { out.push(c + ' PULEI: unidade ' + un); continue; }
+const un = (f[0].match(/ ([A-Z]{1,4}) [\d.,]+ \S+ (PRINCIPAL|SECUND)/) || [])[1];
+if (!un || /^(KG|L|LT|GRS|G|M|MIL|ML)$/.test(un)) { out.push(c + ' PULEI: unidade ' + un); continue; }
 if (new RegExp(' ' + v + '(,000)? ').test(f[0])) { out.push(c + ' já ' + v); continue; }
-const a = await PROD.qtdItensFornecedor(fornTxt, v); const g = await PROD.gravarCompleto();
+const a = await PROD.qtdItensFornecedor(f[0], v); const g = await PROD.gravarCompleto();
 out.push(c + ' → ' + v + ' ' + (g.some((x) => /sucesso/i.test(x)) ? 'OK' : g.join('|').slice(-60)));
 } catch (e) { out.push(c + ' erro ' + e); }
 }
