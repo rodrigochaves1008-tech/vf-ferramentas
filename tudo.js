@@ -589,6 +589,22 @@ return [d.body.innerText.replace(/\s+/g, ' ').match(/Matéria Prima Código.{0,4
 };
 window.__gravarRend = async () => { const f = document.querySelector('iframe[src*="rendimento"]'); const d = f.contentDocument, w = f.contentWindow, $ = w.jQuery; const vis = () => [...d.querySelectorAll('.modal,.bootbox')].filter((e) => getComputedStyle(e).display != 'none').map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 100)); $('#btn_gravar_rendimento').trigger('click'); await esp(3000); const x = d.getElementById('idDataProducao'); if (!x.value) { x.value = new Date().toLocaleDateString('pt-BR'); $(x).trigger('change'); } $('#btnGravarDataProducaoDoRendimento').trigger('click'); await esp(3000); const a = vis(); const b = [...d.querySelectorAll('.bootbox button')].find((b) => b.innerText.trim() === 'Sim'); if (b) { PROD.clique(w, b); await esp(4000); } return [a, vis()]; };
 })();
+(function () {
+if (window.VIVO && window.VIVO.t) clearInterval(window.VIVO.t);
+const V = window.VIVO = { log: [], caiu: null, t: null };
+const ping = async () => {
+const h = new Date().toLocaleTimeString('pt-BR');
+try {
+const r = await fetch('/produto/cadastro/temControlaEstoque?codigoDoProduto=1', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' });
+const s = (await r.text()).trim();
+const ok = r.ok && s.length < 50;
+V.log.push(h + (ok ? ' ok' : ' CAIU ' + r.status)); if (V.log.length > 20) V.log.shift();
+if (!ok && !V.caiu) V.caiu = h;
+if (ok) V.caiu = null;
+} catch (e) { V.log.push(h + ' erro ' + e); }
+};
+V.t = setInterval(ping, 240000); ping();
+})();
 window.XML = {
 async itens(codigo) {
 if (!codigo) { const e = NF._doc().getElementById('codigo'); codigo = e && e.value; }
