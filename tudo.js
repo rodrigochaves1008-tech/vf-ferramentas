@@ -624,4 +624,45 @@ return { codigo: String(codigo), vNF: num(t, 'vNF'), vProd: num(t, 'vProd'), vST
 },
 };
 'XML ok';
-'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME','CL2','XML'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
+(function () {
+const esp = (ms) => new Promise((r) => setTimeout(r, ms));
+const A = window.AUTO = { st: null };
+A.roda = (fn) => { if (A.st && !A.st.done) return 'JÁ TEM TRABALHO RODANDO: ' + A.st.passo; const s = A.st = { done: false, entregue: false, passo: 'início', r: null }; Promise.resolve().then(() => fn(s)).then((r) => { s.r = r; }, (e) => { s.r = { erro: String(e), passo: s.passo }; }).then(() => { s.done = true; }); return 'iniciado'; };
+A.espera = async (seg) => { const s = A.st; if (!s) return 'nada rodando'; for (let i = 0; i < (seg || 38) && !s.done; i++) await esp(1000); if (!s.done) return 'rodando: ' + s.passo; if (s.entregue) return 'ok (já entregue; AUTO.st.r repete)'; s.entregue = true; return JSON.stringify(s.r); };
+const natOp = async () => { const e = NF._doc().getElementById('codigo'); if (!e || !e.value) return ''; const x = await (await fetch('/notaFiscalCompra/xml?codigo=' + e.value)).text(); const t = (k) => (x.match(new RegExp('<' + k + '>([^<]*)</' + k + '>')) || [])[1] || ''; const cf = [...new Set([...x.matchAll(/<CFOP>(\d+)<\/CFOP>/g)].map((m) => m[1]))]; const n = t('natOp'), fin = t('finNFe'); return (/BONIF|BRINDE|DOA[CÇ]/i.test(n) || cf.some((c) => /^[56]910$/.test(c)) ? '⚠ BONIFICAÇÃO: ' : '') + (fin === '4' ? '⚠ DEVOLUÇÃO: ' : '') + n + ' ' + cf.join(','); };
+A.entradas = (nums) => A.roda(async (s) => { const out = []; for (const n of nums) { s.passo = 'entrada ' + n; try { await NF.lista(); const r = await NF.entrada(String(n)); try { r.natOp = await natOp(); } catch (e) {} out.push(r); } catch (e) { out.push({ num: String(n), erro: String(e) }); } } await NF.lista(); return out; });
+A.efetivar = (notas) => A.roda(async (s) => { const out = []; for (const x of notas) { const o = { num: String(x.num) }; out.push(o); try {
+s.passo = 'nota ' + o.num + ': abrir'; await NF.lista(); const p = await NF.prepararNota(o.num, x.op || '1', true); if (p.erro || p.erros) { o.erro = p.erro || p.erros; continue; }
+if (x.lote && x.lote.length) { s.passo = 'nota ' + o.num + ': caixas'; const l = await NF.setLote(x.lote); const ruim = x.lote.filter(([q, v]) => { const i = NF.listarItens().find((y) => y.seq === String(q)); return !i || Math.abs(parseFloat(i.itensUnid.replace(/\./g, '').replace(',', '.')) - parseFloat(String(v).replace(',', '.'))) > 0.001; }); if (ruim.length) { o.erro = 'caixa não gravou (nota NÃO gravada): ' + JSON.stringify(ruim) + ' ' + l.join(' '); continue; } }
+s.passo = 'nota ' + o.num + ': gravar e efetivar'; Object.assign(o, await NF.gravarEEfetivar()); if (o.grid && o.grid.length >= 4000) o.aviso = 'grade cortada em 4000: tecnico.md "Nota grande"';
+} catch (e) { o.erro = String(e) + ' em ' + s.passo; } } return out; });
+const enviar = async (s) => {
+s.passo = 'enviar ao caixa'; location.hash = '#/'; await esp(1500); location.hash = '#/vf?r=%2Fsynch%2Fsincronizacao'; await esp(8000);
+const f = [...document.querySelectorAll('iframe')].find((i) => (i.src || '').includes('synch/sincronizacao')); if (!f) return { erro: 'tela de sincronização não abriu' };
+const w = f.contentWindow, d = f.contentDocument; const l = d.querySelector('#checkLoja1'); if (!l) return { erro: 'loja não apareceu' }; if (!l.checked) PROD.clique(w, l); await esp(800);
+PROD.clique(w, d.querySelector('#sincronizacaoTotal')); await esp(2500); const quer = ['checkPRODUTO', 'checkPRECO', 'checkPOSICAO_ESTOQUE', 'enviaCargaAposSincronizacao'];
+const cb = [...d.querySelectorAll('input[type=checkbox]')].filter((c) => c.offsetParent && c.id !== 'checkLoja1'); for (const c of cb) if (c.checked !== quer.includes(c.id)) PROD.clique(w, c); await esp(500);
+const ok = quer.every((q) => (d.getElementById(q) || {}).checked) && cb.filter((c) => c.checked).length === quer.length; if (!ok) return { erro: 'opções erradas, não confirmei', marcadas: cb.filter((c) => c.checked).map((c) => c.id) };
+PROD.clique(w, d.querySelector('#confirmacaoSincronizacaoTotal')); await esp(6000); const t = d.body.innerText; const st = (t.match(/PENDENTE|OFFLINE/g) || [])[0] || '?'; return { enviado: /PENDENTE/.test(t), status: st, pct: (t.match(/\d+%/) || [])[0] || '' };
+};
+A.enviar = () => A.roda(enviar);
+A._ean = async ([cod, ean, fator, trib], teste) => {
+location.hash = '#/'; await esp(1500); location.hash = '#/vf?r=%2Fproduto%2Fcadastro'; await esp(7000); try { await PROD.abrir(String(cod)); } catch (e) {} await esp(800);
+const f = PROD.f(), d = f.contentDocument, w = f.contentWindow, $ = w.jQuery; if ((d.getElementById('codigo') || {}).value !== String(cod)) return { cod, ean, erro: 'produto não abriu' };
+const vis = () => [...d.querySelectorAll('.bootbox')].filter((x) => x.offsetParent !== null).map((x) => x.innerText.replace(/\s+/g, ' ').slice(0, 120)); const ok = () => { const b = [...d.querySelectorAll('.bootbox button')].find((x) => x.offsetParent !== null && x.innerText.trim() === 'Ok'); if (b) PROD.clique(w, b); };
+const grade = () => [...d.querySelectorAll('#gridProdutoAux tr.jqgrow')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()); const tem = () => grade().some((r) => r.replace(/\b0+/g, '').split(' ').includes(String(ean).replace(/^0+/, ''))); const desc = d.getElementById('descricao').value; if (tem()) return { cod, ean, desc, ok: true, ja: true };
+for (const tipo of ['EAN', 'LITERAL']) {
+$('#adicionarAuxiliar').click(); await esp(1500); $('#tipoDeProdutoAuxiliar').val(tipo).trigger('change'); await esp(300); const e = d.getElementById('entradaDoCodAux'); e.focus(); e.value = ean; $(e).trigger('keyup').trigger('change'); const fa = d.getElementById('fatorDoCodAux'); fa.value = String(fator || 1); $(fa).trigger('change');
+const t = d.getElementById('eanTributado'); if (t && t.checked !== (trib === 'S' && tipo === 'EAN')) t.click(); await esp(300); PROD.clique(w, d.getElementById('botaoConfirmaCodigoAux')); await esp(1500);
+const dl = vis(); if (dl.length) { ok(); await esp(700); if (tipo === 'EAN' && dl.some((x) => /inv[aá]lido/i.test(x))) continue; return { cod, ean, desc, erro: dl.join('|') }; }
+if (!tem()) return { cod, ean, desc, erro: 'não entrou na grade' }; if (teste) return { cod, ean, desc, ok: true, teste: true, tipo, grade: grade() };
+const g = await PROD.gravarCompleto(); return { cod, ean, desc, tipo, fator: String(fator || 1), ok: g.some((x) => /sucesso/i.test(x)), msg: g.join('|').slice(-80) };
+} return { cod, ean, desc, erro: 'EAN e LITERAL recusados' };
+};
+A.celular = (l, envia) => A.roda(async (s) => { const o = { precos: [], eans: [] };
+if ((l.precos || []).length) { s.passo = 'preços'; location.hash = '#/'; await esp(1500); location.hash = '#/vf?r=%2FreajusteDePreco%2Fedita'; await esp(9000); for (const [c, p] of l.precos) { s.passo = 'preço ' + c; try { const r = await REAJ.precoFamilia(String(c), p); o.precos.push({ cod: String(c), prod: (r.antes && r.antes.prod) || '', antes: r.antes && r.antes.venda ? r.antes.venda : r.antes, depois: r.depois, fam: !!r.familia, ok: !!r.sucesso, erro: r.erro }); } catch (e) { o.precos.push({ cod: String(c), ok: false, erro: String(e) }); } await esp(3000); } }
+for (const x of l.eans || []) { s.passo = 'código ' + x[1]; try { o.eans.push(await A._ean(x)); } catch (e) { o.eans.push({ cod: x[0], ean: x[1], ok: false, erro: String(e) }); } }
+const tudo = [...o.precos, ...o.eans]; if (envia) o.caixa = tudo.length && tudo.every((x) => x.ok) ? await enviar(s) : { erro: 'NÃO enviei: tem item sem ok' }; return o; });
+})();
+'AUTO ok';
+'ferramentas ok: ' + ['NF','CAD','PROD','FAM','REAJ','MOV','CONF','RENOME','CL2','XML','AUTO'].filter(k=>window[k]).join(',')`; try { localStorage.TUDO_toolkit = src; } catch (e) {} try { const r = indexedDB.open('vfkit', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => r.result.transaction('k', 'readwrite').objectStore('k').put(src, 'tudo'); } catch (e) {} return eval(src); })()
